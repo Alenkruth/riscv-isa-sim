@@ -468,8 +468,24 @@ void syscall_t::dispatch(reg_t mm)
   memif->read(mm, sizeof(magicmem), magicmem);
 
   reg_t n = htif->from_target(magicmem[0]);
-  if (n >= table.size() || !table[n])
+  if (n >= table.size() || !table[n]) {
+    // Diagnostic added for FireSim SPIKE-checkpoint restore debugging:
+    // dump the tohost pointer FESVR just followed (mm), the syscall number,
+    // and all 7 args, so we can tell whether the hart actually issued this
+    // or the mailbox is stale from checkpoint generation.
+    fprintf(stderr,
+      "FESVR bad-syscall dump: mm=0x%016lx  n=%lu  args=[0x%lx 0x%lx 0x%lx 0x%lx 0x%lx 0x%lx 0x%lx]\n",
+      (unsigned long)mm, (unsigned long)n,
+      (unsigned long)htif->from_target(magicmem[1]),
+      (unsigned long)htif->from_target(magicmem[2]),
+      (unsigned long)htif->from_target(magicmem[3]),
+      (unsigned long)htif->from_target(magicmem[4]),
+      (unsigned long)htif->from_target(magicmem[5]),
+      (unsigned long)htif->from_target(magicmem[6]),
+      (unsigned long)htif->from_target(magicmem[7]));
+    fflush(stderr);
     throw std::runtime_error("bad syscall #" + std::to_string(n));
+  }
 
   magicmem[0] = htif->to_target((this->*table[n])(htif->from_target(magicmem[1]), htif->from_target(magicmem[2]), htif->from_target(magicmem[3]), htif->from_target(magicmem[4]), htif->from_target(magicmem[5]), htif->from_target(magicmem[6]), htif->from_target(magicmem[7])));
 
