@@ -17,6 +17,7 @@
 #include <sstream>
 #include <iomanip>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <signal.h>
 #include <getopt.h>
@@ -284,6 +285,20 @@ int htif_t::run()
 
     try {
       if (tohost != 0) {
+        // DIAGNOSTIC: dump the address FESVR resolved and the raw word it read
+        // back, plus a direct re-read. The checkpoint image holds 0 at tohost and
+        // DRAM is zeroed, yet a constant 0x1e is observed -- this distinguishes
+        // "wrong tohost_addr" from "read path returns garbage".
+        // GATED (OFF by default): set HTIF_DIAG=1 in the env to enable.
+        if (getenv("HTIF_DIAG")) {
+          fprintf(stderr,
+                  "HTIF-DIAG: tohost_addr=0x%016" PRIx64 " raw_tohost=0x%016" PRIx64
+                  " reread=0x%016" PRIx64 " fromhost_addr=0x%016" PRIx64 "\n",
+                  (uint64_t)tohost_addr, (uint64_t)tohost,
+                  (uint64_t)from_target(mem.read_uint64(tohost_addr)),
+                  (uint64_t)fromhost_addr);
+          fflush(stderr);
+        }
         command_t cmd(mem, tohost, fromhost_callback);
         device_list.handle_command(cmd);
       } else {
